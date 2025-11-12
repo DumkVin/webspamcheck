@@ -160,8 +160,47 @@ const Index = () => {
           </CardContent>
         </Card>
 
+        {/* Loading State */}
+        {isAnalyzing && !result && (
+          <Card className="shadow-glow animate-fade-in">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <div className="animate-spin h-5 w-5 border-2 border-primary border-t-transparent rounded-full" />
+                Analyzing Website Security...
+              </CardTitle>
+              <CardDescription>
+                Our AI is checking multiple security indicators
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="animate-pulse h-2 w-2 bg-primary rounded-full" />
+                  <p className="text-sm text-muted-foreground">Checking SSL certificate...</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="animate-pulse h-2 w-2 bg-primary rounded-full animation-delay-200" />
+                  <p className="text-sm text-muted-foreground">Analyzing domain reputation...</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="animate-pulse h-2 w-2 bg-primary rounded-full animation-delay-400" />
+                  <p className="text-sm text-muted-foreground">Scanning for phishing indicators...</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="animate-pulse h-2 w-2 bg-primary rounded-full animation-delay-600" />
+                  <p className="text-sm text-muted-foreground">Verifying domain age and history...</p>
+                </div>
+              </div>
+              
+              <div className="relative h-2 bg-muted rounded-full overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-r from-primary/50 via-primary to-primary/50 animate-shimmer" />
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Results Section */}
-        {result && (
+        {result && !isAnalyzing && (
           <Card className="shadow-glow animate-fade-in">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
