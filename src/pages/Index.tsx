@@ -1,5 +1,6 @@
 import { useState } from "react";
 import axios from "axios";
+import ReactMarkdown from "react-markdown";
 import { Shield, Search, AlertTriangle, CheckCircle2, Info, Lock, Globe, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -234,10 +235,8 @@ const Index = () => {
                   <Info className="w-4 h-4" />
                   Analysis Summary
                 </h3>
-                <div className="text-muted-foreground leading-relaxed">
-                  <pre className="whitespace-pre-wrap font-sans text-sm bg-muted/30 p-4 rounded-lg overflow-x-auto">
-                    {result.explanation}
-                  </pre>
+                <div className="prose prose-sm max-w-none dark:prose-invert text-muted-foreground leading-relaxed bg-muted/30 p-4 rounded-lg">
+                  <ReactMarkdown>{result.explanation}</ReactMarkdown>
                 </div>
               </div>
 
