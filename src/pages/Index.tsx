@@ -1,11 +1,250 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { useState } from "react";
+import { Shield, Search, AlertTriangle, CheckCircle2, Info, Lock, Globe, Calendar } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+
+interface AnalysisResult {
+  verdict: "genuine" | "spam" | "suspicious";
+  trustScore: number;
+  riskFactors: string[];
+  explanation: string;
+  details: {
+    sslStatus: boolean;
+    domainAge: string;
+    reputation: string;
+  };
+}
 
 const Index = () => {
+  const [url, setUrl] = useState("");
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+
+  const validateUrl = (input: string): boolean => {
+    try {
+      const urlPattern = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/;
+      return urlPattern.test(input);
+    } catch {
+      return false;
+    }
+  };
+
+  const analyzeWebsite = async () => {
+    if (!url.trim()) {
+      toast.error("Please enter a website URL");
+      return;
+    }
+
+    if (!validateUrl(url)) {
+      toast.error("Please enter a valid URL (e.g., https://example.com)");
+      return;
+    }
+
+    setIsAnalyzing(true);
+    
+    // Simulate API call with mock data
+    setTimeout(() => {
+      // Mock analysis result - in production this would call a real API
+      const mockResult: AnalysisResult = {
+        verdict: Math.random() > 0.5 ? "genuine" : "suspicious",
+        trustScore: Math.floor(Math.random() * 40) + 60,
+        riskFactors: [
+          "Domain registered recently (less than 6 months)",
+          "Limited online presence",
+          "Missing SSL certificate"
+        ].slice(0, Math.floor(Math.random() * 3) + 1),
+        explanation: "Based on our analysis, this website shows some warning signs. We recommend exercising caution when sharing personal information.",
+        details: {
+          sslStatus: Math.random() > 0.3,
+          domainAge: "3 months",
+          reputation: "Limited data available"
+        }
+      };
+
+      setResult(mockResult);
+      setIsAnalyzing(false);
+      toast.success("Analysis complete!");
+    }, 2000);
+  };
+
+  const getVerdictColor = (verdict: string) => {
+    switch (verdict) {
+      case "genuine":
+        return "bg-success text-success-foreground";
+      case "suspicious":
+        return "bg-warning text-warning-foreground";
+      case "spam":
+        return "bg-danger text-danger-foreground";
+      default:
+        return "bg-muted text-muted-foreground";
+    }
+  };
+
+  const getScoreColor = (score: number) => {
+    if (score >= 80) return "text-success";
+    if (score >= 60) return "text-warning";
+    return "text-danger";
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
+    <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-4xl mx-auto space-y-8">
+        {/* Header */}
+        <div className="text-center space-y-4 animate-fade-in">
+          <div className="flex justify-center">
+            <div className="p-4 bg-primary/10 rounded-2xl">
+              <Shield className="w-12 h-12 text-primary" />
+            </div>
+          </div>
+          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">
+            Spam Website Detector
+          </h1>
+          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+            Protect yourself from malicious websites. Enter any URL to check for spam, phishing attempts, and security threats.
+          </p>
+        </div>
+
+        {/* Main Tool Card */}
+        <Card className="shadow-glow animate-fade-in">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Search className="w-5 h-5" />
+              Check Website Safety
+            </CardTitle>
+            <CardDescription>
+              Enter the full website URL including http:// or https://
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col sm:flex-row gap-3">
+              <Input
+                type="url"
+                placeholder="https://example.com"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && analyzeWebsite()}
+                className="flex-1 h-12 text-lg"
+                disabled={isAnalyzing}
+              />
+              <Button
+                onClick={analyzeWebsite}
+                disabled={isAnalyzing}
+                className="h-12 px-8 gradient-primary hover:opacity-90 transition-opacity"
+                size="lg"
+              >
+                {isAnalyzing ? (
+                  <>
+                    <div className="animate-spin mr-2 h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
+                    Analyzing...
+                  </>
+                ) : (
+                  <>
+                    <Search className="w-4 h-4 mr-2" />
+                    Check Website
+                  </>
+                )}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Results Section */}
+        {result && (
+          <Card className="shadow-glow animate-fade-in">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Info className="w-5 h-5" />
+                Website Analysis Report
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* Verdict and Score */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 bg-muted/50 rounded-lg">
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Overall Verdict</p>
+                  <Badge className={`${getVerdictColor(result.verdict)} text-sm px-3 py-1`}>
+                    {result.verdict === "genuine" && <CheckCircle2 className="w-4 h-4 mr-1" />}
+                    {result.verdict !== "genuine" && <AlertTriangle className="w-4 h-4 mr-1" />}
+                    {result.verdict.toUpperCase()}
+                  </Badge>
+                </div>
+                <div className="text-center">
+                  <p className="text-sm text-muted-foreground mb-1">Trust Score</p>
+                  <p className={`text-4xl font-bold ${getScoreColor(result.trustScore)}`}>
+                    {result.trustScore}
+                    <span className="text-xl">/100</span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Explanation */}
+              <div className="space-y-2">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Info className="w-4 h-4" />
+                  Analysis Summary
+                </h3>
+                <p className="text-muted-foreground leading-relaxed">
+                  {result.explanation}
+                </p>
+              </div>
+
+              {/* Risk Factors */}
+              {result.riskFactors.length > 0 && (
+                <div className="space-y-3">
+                  <h3 className="font-semibold flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-warning" />
+                    Key Risk Factors
+                  </h3>
+                  <ul className="space-y-2">
+                    {result.riskFactors.map((factor, index) => (
+                      <li key={index} className="flex items-start gap-2 text-sm">
+                        <span className="w-1.5 h-1.5 rounded-full bg-warning mt-1.5 flex-shrink-0" />
+                        <span className="text-muted-foreground">{factor}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Technical Details */}
+              <div className="space-y-3">
+                <h3 className="font-semibold">Technical Details</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
+                    <Lock className={`w-5 h-5 ${result.details.sslStatus ? "text-success" : "text-danger"}`} />
+                    <div>
+                      <p className="text-xs text-muted-foreground">SSL Certificate</p>
+                      <p className="text-sm font-medium">{result.details.sslStatus ? "Valid" : "Missing"}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
+                    <Calendar className="w-5 h-5 text-primary" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Domain Age</p>
+                      <p className="text-sm font-medium">{result.details.domainAge}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
+                    <Globe className="w-5 h-5 text-primary" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Reputation</p>
+                      <p className="text-sm font-medium">{result.details.reputation}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Info Footer */}
+        <div className="text-center text-sm text-muted-foreground">
+          <p>This tool provides automated analysis based on various security indicators.</p>
+          <p>Always use caution when visiting unfamiliar websites.</p>
+        </div>
       </div>
     </div>
   );
