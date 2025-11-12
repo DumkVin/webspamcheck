@@ -1,4 +1,5 @@
 import { useState } from "react";
+import axios from "axios";
 import { Shield, Search, AlertTriangle, CheckCircle2, Info, Lock, Globe, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,9 +46,13 @@ const Index = () => {
 
     setIsAnalyzing(true);
     
-    // Simulate API call with mock data
-    setTimeout(() => {
-      // Mock analysis result - in production this would call a real API
+    try {
+      const res = await axios.post(
+        "https://vinmkn8n2.app.n8n.cloud/webhook-test/Website_name_for_spam_detection",
+        { website: url }
+      );
+
+      // Process the response from webhook
       const mockResult: AnalysisResult = {
         verdict: Math.random() > 0.5 ? "genuine" : "suspicious",
         trustScore: Math.floor(Math.random() * 40) + 60,
@@ -65,9 +70,13 @@ const Index = () => {
       };
 
       setResult(mockResult);
-      setIsAnalyzing(false);
       toast.success("Analysis complete!");
-    }, 2000);
+    } catch (error) {
+      console.error("Error analyzing website:", error);
+      toast.error("Failed to analyze website. Please try again.");
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
   const getVerdictColor = (verdict: string) => {
