@@ -45,6 +45,7 @@ const Index = () => {
     }
 
     setIsAnalyzing(true);
+    setResult(null); // Clear previous results
     
     try {
       const res = await axios.post(
@@ -52,24 +53,23 @@ const Index = () => {
         { website: url }
       );
 
-      // Process the response from webhook
-      const mockResult: AnalysisResult = {
-        verdict: Math.random() > 0.5 ? "genuine" : "suspicious",
-        trustScore: Math.floor(Math.random() * 40) + 60,
-        riskFactors: [
-          "Domain registered recently (less than 6 months)",
-          "Limited online presence",
-          "Missing SSL certificate"
-        ].slice(0, Math.floor(Math.random() * 3) + 1),
-        explanation: "Based on our analysis, this website shows some warning signs. We recommend exercising caution when sharing personal information.",
+      // Process the actual response from webhook
+      const webhookData = res.data;
+      
+      // Parse the webhook response and map it to our result structure
+      const analysisResult: AnalysisResult = {
+        verdict: webhookData.verdict || "suspicious",
+        trustScore: webhookData.trustScore || 50,
+        riskFactors: webhookData.riskFactors || [],
+        explanation: webhookData.explanation || JSON.stringify(webhookData, null, 2),
         details: {
-          sslStatus: Math.random() > 0.3,
-          domainAge: "3 months",
-          reputation: "Limited data available"
+          sslStatus: webhookData.details?.sslStatus ?? false,
+          domainAge: webhookData.details?.domainAge || "Unknown",
+          reputation: webhookData.details?.reputation || "Analyzing..."
         }
       };
 
-      setResult(mockResult);
+      setResult(analysisResult);
       toast.success("Analysis complete!");
     } catch (error) {
       console.error("Error analyzing website:", error);
@@ -147,7 +147,7 @@ const Index = () => {
                 {isAnalyzing ? (
                   <>
                     <div className="animate-spin mr-2 h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
-                    Analyzing...
+                    Spam analysis in progress...
                   </>
                 ) : (
                   <>
@@ -195,9 +195,11 @@ const Index = () => {
                   <Info className="w-4 h-4" />
                   Analysis Summary
                 </h3>
-                <p className="text-muted-foreground leading-relaxed">
-                  {result.explanation}
-                </p>
+                <div className="text-muted-foreground leading-relaxed">
+                  <pre className="whitespace-pre-wrap font-sans text-sm bg-muted/30 p-4 rounded-lg overflow-x-auto">
+                    {result.explanation}
+                  </pre>
+                </div>
               </div>
 
               {/* Risk Factors */}
