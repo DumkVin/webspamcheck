@@ -57,16 +57,38 @@ const Index = () => {
       // Process the actual response from webhook
       const webhookData = res.data;
       
+      // Extract the output text from the webhook response
+      let explanationText = "";
+      if (Array.isArray(webhookData) && webhookData[0]?.output) {
+        explanationText = webhookData[0].output;
+      } else if (webhookData.output) {
+        explanationText = webhookData.output;
+      } else if (webhookData.explanation) {
+        explanationText = webhookData.explanation;
+      } else {
+        explanationText = JSON.stringify(webhookData, null, 2);
+      }
+
+      // Extract risk score from the text (e.g., "Risk of website being a scam: 2")
+      const riskMatch = explanationText.match(/Risk of website being a scam:\s*(\d+)/i);
+      const riskScore = riskMatch ? parseInt(riskMatch[1]) : 5;
+      const trustScore = Math.max(0, 100 - (riskScore * 10));
+      
+      // Determine verdict based on risk score
+      let verdict: "genuine" | "spam" | "suspicious" = "suspicious";
+      if (riskScore <= 3) verdict = "genuine";
+      else if (riskScore >= 7) verdict = "spam";
+      
       // Parse the webhook response and map it to our result structure
       const analysisResult: AnalysisResult = {
-        verdict: webhookData.verdict || "suspicious",
-        trustScore: webhookData.trustScore || 50,
-        riskFactors: webhookData.riskFactors || [],
-        explanation: webhookData.explanation || JSON.stringify(webhookData, null, 2),
+        verdict,
+        trustScore,
+        riskFactors: [],
+        explanation: explanationText,
         details: {
-          sslStatus: webhookData.details?.sslStatus ?? false,
-          domainAge: webhookData.details?.domainAge || "Unknown",
-          reputation: webhookData.details?.reputation || "Analyzing..."
+          sslStatus: explanationText.includes("SSL certificate") || explanationText.includes("https"),
+          domainAge: explanationText.match(/domain age[^.]*\.com/i)?.[0] || "Unknown",
+          reputation: verdict === "genuine" ? "Good" : verdict === "spam" ? "Poor" : "Moderate"
         }
       };
 
