@@ -34,6 +34,53 @@ const Index = () => {
     }
   };
 
+  const formatWebhookResponse = (rawText: string): string => {
+    // Split the text into sections
+    const lines = rawText.split('\n').filter(line => line.trim());
+    let formattedText = '';
+    
+    // Process each line
+    for (const line of lines) {
+      const trimmedLine = line.trim();
+      
+      // Skip empty lines
+      if (!trimmedLine) continue;
+      
+      // Handle disclaimer (make it stand out)
+      if (trimmedLine.toLowerCase().includes('disclaimer:')) {
+        formattedText += `> **⚠️ ${trimmedLine}**\n\n`;
+        continue;
+      }
+      
+      // Handle risk score (make it prominent)
+      if (trimmedLine.toLowerCase().includes('risk of website being a scam:')) {
+        const parts = trimmedLine.split(':');
+        if (parts.length === 2) {
+          formattedText += `## 🎯 Risk Assessment\n**${parts[0]}:** ${parts[1].trim()}\n\n`;
+        }
+        continue;
+      }
+      
+      // Handle main section headers (lines ending with colon without bullet points)
+      if (trimmedLine.match(/^[A-Z][^:]*:$/) && !trimmedLine.startsWith('-')) {
+        formattedText += `\n### 📋 ${trimmedLine.replace(':', '')}\n\n`;
+        continue;
+      }
+      
+      // Handle bullet points (lines starting with -)
+      if (trimmedLine.startsWith('-')) {
+        const bulletContent = trimmedLine.substring(1).trim();
+        formattedText += `  • ${bulletContent}\n`;
+        continue;
+      }
+      
+      // Handle regular paragraphs
+      formattedText += `${trimmedLine}\n\n`;
+    }
+    
+    return formattedText.trim();
+  };
+
   const analyzeWebsite = async () => {
     if (!url.trim()) {
       toast.error("Please enter a website URL");
@@ -47,10 +94,12 @@ const Index = () => {
 
     setIsAnalyzing(true);
     setResult(null); // Clear previous results
+
+    
     
     try {
       const res = await axios.post(
-        "https://vinmkn8n2.app.n8n.cloud/webhook-test/Website_name_for_spam_detection",
+        "https://vinmkn8n3.app.n8n.cloud/webhook/Website_name_for_spam_detection",
         { website: url }
       );
 
@@ -58,19 +107,38 @@ const Index = () => {
       const webhookData = res.data;
       
       // Extract the output text from the webhook response
-      let explanationText = "";
+      let rawText = "";
       if (Array.isArray(webhookData) && webhookData[0]?.output) {
-        explanationText = webhookData[0].output;
+        rawText = webhookData[0].output;
       } else if (webhookData.output) {
-        explanationText = webhookData.output;
+        rawText = webhookData.output;
       } else if (webhookData.explanation) {
-        explanationText = webhookData.explanation;
+        rawText = webhookData.explanation;
       } else {
-        explanationText = JSON.stringify(webhookData, null, 2);
+        rawText = JSON.stringify(webhookData, null, 2);
       }
 
+      // If rawText is a JSON string, try to parse it and extract the actual content
+      try {
+        const parsed = JSON.parse(rawText);
+        if (parsed["SPAM result Column"]) {
+          rawText = parsed["SPAM result Column"];
+        } else if (typeof parsed === 'object') {
+          // Try to find the first string value in the object
+          const firstStringValue = Object.values(parsed).find(val => typeof val === 'string');
+          if (firstStringValue) {
+            rawText = firstStringValue as string;
+          }
+        }
+      } catch {
+        // Not JSON, continue with rawText as is
+      }
+
+      // Format the response for better readability
+      const formattedExplanation = formatWebhookResponse(rawText);
+
       // Extract risk score from the text (e.g., "Risk of website being a scam: 2")
-      const riskMatch = explanationText.match(/Risk of website being a scam:\s*(\d+)/i);
+      const riskMatch = rawText.match(/Risk of website being a scam:\s*(\d+)/i);
       const riskScore = riskMatch ? parseInt(riskMatch[1]) : 5;
       const trustScore = Math.max(0, 100 - (riskScore * 10));
       
@@ -79,15 +147,40 @@ const Index = () => {
       if (riskScore <= 3) verdict = "genuine";
       else if (riskScore >= 7) verdict = "spam";
       
+      // Extract risk factors from the text
+      const riskFactors: string[] = [];
+      
+      // Look for common risk indicators in the text
+      if (rawText.toLowerCase().includes('exaggerated discount')) {
+        riskFactors.push('Exaggerated discounts detected');
+      }
+      if (rawText.toLowerCase().includes('non-delivery')) {
+        riskFactors.push('Potential non-delivery concerns');
+      }
+      if (rawText.toLowerCase().includes('fake listing')) {
+        riskFactors.push('Possible fake listings');
+      }
+      if (rawText.toLowerCase().includes('unusual') && rawText.toLowerCase().includes('practice')) {
+        riskFactors.push('Unusual business practices');
+      }
+      if (rawText.toLowerCase().includes('no ssl') || rawText.toLowerCase().includes('without ssl')) {
+        riskFactors.push('Missing or invalid SSL certificate');
+      }
+      if (rawText.toLowerCase().includes('new domain') || rawText.toLowerCase().includes('recently registered')) {
+        riskFactors.push('Recently registered domain');
+      }
+      
       // Parse the webhook response and map it to our result structure
       const analysisResult: AnalysisResult = {
         verdict,
         trustScore,
-        riskFactors: [],
-        explanation: explanationText,
+        riskFactors,
+        explanation: formattedExplanation,
         details: {
-          sslStatus: explanationText.includes("SSL certificate") || explanationText.includes("https"),
-          domainAge: explanationText.match(/domain age[^.]*\.com/i)?.[0] || "Unknown",
+          sslStatus: rawText.toLowerCase().includes("ssl certificate") || rawText.toLowerCase().includes("https"),
+          domainAge: rawText.match(/domain age[^.]*\.com/i)?.[0] || 
+                     rawText.match(/older than \d+ months?/i)?.[0] || 
+                     "Unknown",
           reputation: verdict === "genuine" ? "Good" : verdict === "spam" ? "Poor" : "Moderate"
         }
       };
